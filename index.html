@@ -1,0 +1,552 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#111111">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<title>Dart Zähler</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0 auto; max-width: 480px; padding: 12px 12px 90px; font-family: system-ui, sans-serif; background: #111; color: #eee; }
+  h1 { text-align: center; margin: 4px 0 12px; font-size: 1.6rem; }
+  h2 { font-size: 1.1rem; margin: 16px 0 8px; }
+  button, input { font: inherit; font-size: 1.15rem; border: 0; border-radius: 10px; background: #2b2b2b; color: #eee; }
+  button { padding: 12px 0; touch-action: manipulation; }
+  button.aktiv, button.haupt { background: #1b8a4b; }
+  button:disabled { opacity: .35; }
+  .raster { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 8px; }
+  .zwei { grid-template-columns: repeat(2, 1fr); }
+  .fuenf { grid-template-columns: repeat(5, 1fr); }
+  .breit { width: 100%; margin-top: 8px; }
+  #neuerSpieler { display: flex; gap: 6px; margin-bottom: 8px; }
+  #name { flex: 1; min-width: 0; padding: 12px; }
+  #neuerSpieler button { padding: 12px 16px; }
+  .zeile { display: flex; gap: 6px; margin-bottom: 6px; }
+  .eintrag { flex: 1; padding: 12px 14px; border-radius: 10px; background: #1d1d1d; }
+  .zeile button:first-child { flex: 1; text-align: left; padding-left: 14px; }
+  #spielerliste .zeile button { flex: none; width: 52px; padding: 12px 0; text-align: center; }
+  #teilnehmer button { display: flex; align-items: center; gap: 10px; padding-right: 14px; }
+  .nummer { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%; border: 2px solid #777; font-weight: bold; }
+  .aktiv .nummer { background: #fff; border-color: #fff; color: #111; }
+  .platz { margin-left: auto; font-size: .95rem; }
+  .spieler { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 14px; margin-bottom: 6px; border-radius: 10px; background: #1d1d1d; border: 2px solid transparent; }
+  .spieler.dran { border-color: #1b8a4b; }
+  .spieler small { display: block; color: #aaa; }
+  .rest { font-size: 2.2rem; font-weight: bold; }
+  table { width: 100%; border-collapse: collapse; table-layout: fixed; margin-bottom: 8px; text-align: center; background: #1d1d1d; }
+  th, td { padding: 4px 2px; border-bottom: 1px solid #333; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  th:first-child { width: 62px; color: #aaa; }
+  td.marke { font-size: 1.3rem; line-height: 1.2; }
+  .dran-spalte { background: #173d28; }
+  .dart { padding: 10px 0; text-align: center; background: #1d1d1d; border-radius: 10px; min-height: 2.8rem; }
+  #modusInfo { text-align: center; font-weight: bold; padding: 8px; margin-bottom: 4px; border-radius: 10px; background: #1d1d1d; }
+  #info { text-align: center; margin: 0 0 8px; color: #aaa; }
+  #vorschlag { text-align: center; font-weight: bold; color: #4fd68a; min-height: 1.4rem; margin-bottom: 6px; }
+  #rechnung { text-align: center; font-size: 1.15rem; font-weight: bold; min-height: 1.5rem; }
+  #meldung { text-align: center; min-height: 1.4rem; color: #ffb454; margin: 4px 0 8px; }
+  nav { position: fixed; left: 0; right: 0; bottom: 0; margin: 0 auto; max-width: 480px; display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); background: #1d1d1d; }
+  .hinweis { color: #aaa; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<h1>Dart Zähler</h1>
+
+<section id="wahl">
+  <h2>Spiel auswählen</h2>
+  <h2>X01</h2>
+  <div class="raster" id="punkte"></div>
+  <h2>Cricket</h2>
+  <button class="breit" id="cricket">Cricket</button>
+</section>
+
+<section id="start" hidden>
+  <h2 id="titel"></h2>
+  <div id="spielende">
+    <h2>Spielende</h2>
+    <div class="raster zwei" id="modus"></div>
+  </div>
+  <h2>Legs zum Set-Gewinn</h2>
+  <div class="raster fuenf" id="legs"></div>
+  <h2>Sets zum Sieg</h2>
+  <div class="raster fuenf" id="saetze"></div>
+  <h2>Mitspieler (antippen in Wurfreihenfolge)</h2>
+  <p class="hinweis" id="keine">Noch keine Spieler. Lege sie unten unter „Spieler“ an.</p>
+  <div id="teilnehmer"></div>
+  <button class="haupt breit" id="los">Spiel starten</button>
+  <button class="breit" id="abbrechen">Zurück zur Spielauswahl</button>
+</section>
+
+<section id="verwaltung" hidden>
+  <h2>Spieler anlegen</h2>
+  <form id="neuerSpieler">
+    <input id="name" placeholder="Neuer Name" maxlength="20" autocomplete="off">
+    <button class="haupt">Anlegen</button>
+  </form>
+  <div id="spielerliste"></div>
+</section>
+
+<section id="spiel" hidden>
+  <div id="modusInfo"></div>
+  <p id="info"></p>
+  <div id="liste"></div>
+  <div id="vorschlag"></div>
+  <div class="raster" id="darts"></div>
+  <div id="rechnung"></div>
+  <div id="meldung"></div>
+  <div class="raster" id="faktoren"></div>
+  <div class="raster fuenf" id="zahlen"></div>
+  <div class="raster zwei" id="extra"></div>
+  <div class="raster zwei">
+    <button id="loeschen">⌫ Dart löschen</button>
+    <button id="ok" class="haupt">Aufnahme OK</button>
+  </div>
+  <button class="breit" id="zurueck">Letzte Aufnahme rückgängig</button>
+  <button class="breit" id="neu">Neues Spiel</button>
+</section>
+
+<nav>
+  <button id="navSpiel">🎯 Spiel</button>
+  <button id="navSpieler">👤 Spieler</button>
+</nav>
+
+<script>
+const $ = id => document.getElementById(id);
+const SCHLUESSEL = "dartSpieler";
+const FAKTOREN = ["Single", "Double", "Triple"];
+
+const CRICKET = [20, 19, 18, 17, 16, 15, 25];
+const ZEICHEN = ["", "╱", "╳", "Ⓧ"];
+
+let spielart = "x01", startwert = 501, modus = "Single Out";
+let gespeichert = laden(), auswahlSpieler = [];
+let spieler = [], dran = 0, darts = [], faktor = 1, verlauf = [], sieger = null;
+let legsZiel = 3, saetzeZiel = 1, satz = 1, leg = 1, ansage = "";
+
+function laden() {
+  try {
+    const daten = JSON.parse(localStorage.getItem(SCHLUESSEL));
+    return Array.isArray(daten) ? daten : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function speichern() {
+  try {
+    localStorage.setItem(SCHLUESSEL, JSON.stringify(gespeichert));
+  } catch (e) {
+    alert("Spieler konnten nicht gespeichert werden.");
+  }
+}
+
+function knopf(ziel, text, aktion) {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.textContent = text;
+  b.onclick = aktion;
+  ziel.appendChild(b);
+  return b;
+}
+
+function element(ziel, tag, klasse, text) {
+  const e = document.createElement(tag);
+  e.className = klasse;
+  e.textContent = text;
+  ziel.appendChild(e);
+  return e;
+}
+
+function auswahl(ziel, werte, aktuell, setzen) {
+  werte.forEach(w => {
+    const b = knopf($(ziel), w, () => {
+      setzen(w);
+      [...$(ziel).children].forEach(x => x.classList.toggle("aktiv", x === b));
+    });
+    if (w === aktuell) b.classList.add("aktiv");
+  });
+}
+
+// ---------- Spielerverwaltung ----------
+
+function spielerZeichnen() {
+  const teilnehmer = $("teilnehmer");
+  const verwaltung = $("spielerliste");
+  teilnehmer.innerHTML = "";
+  verwaltung.innerHTML = "";
+  gespeichert.forEach(name => {
+    // Auswahl für das aktuelle Spiel
+    const platz = auswahlSpieler.indexOf(name);
+    const wahl = knopf(element(teilnehmer, "div", "zeile", ""), "", () => {
+      if (platz >= 0) auswahlSpieler.splice(platz, 1);
+      else auswahlSpieler.push(name);
+      spielerZeichnen();
+    });
+    // Nummer zeigt die Wurfreihenfolge
+    element(wahl, "span", "nummer", platz >= 0 ? platz + 1 : "");
+    element(wahl, "span", "", name);
+    if (platz >= 0) {
+      wahl.classList.add("aktiv");
+      element(wahl, "span", "platz", (platz + 1) + ". Spieler");
+    }
+
+    // Verwaltung mit Löschen
+    const zeile = element(verwaltung, "div", "zeile", "");
+    element(zeile, "div", "eintrag", name);
+    knopf(zeile, "✕", () => {
+      if (!confirm(name + " dauerhaft löschen?")) return;
+      gespeichert = gespeichert.filter(n => n !== name);
+      auswahlSpieler = auswahlSpieler.filter(n => n !== name);
+      speichern();
+      spielerZeichnen();
+    });
+  });
+  $("keine").hidden = gespeichert.length > 0;
+  $("los").disabled = auswahlSpieler.length === 0;
+}
+
+// ---------- Menü ----------
+
+// Merkt sich, was unter "Spiel" zuletzt offen war, damit ein laufendes Spiel erhalten bleibt
+let spielSeite = "wahl";
+
+function zeigen(seite) {
+  if (seite !== "verwaltung") spielSeite = seite;
+  ["wahl", "start", "spiel", "verwaltung"].forEach(id => $(id).hidden = id !== seite);
+  $("navSpiel").classList.toggle("aktiv", seite !== "verwaltung");
+  $("navSpieler").classList.toggle("aktiv", seite === "verwaltung");
+  window.scrollTo(0, 0);
+}
+
+$("neuerSpieler").onsubmit = ereignis => {
+  ereignis.preventDefault();
+  const name = $("name").value.trim();
+  if (!name) return;
+  // Gleicher Name (auch anders geschrieben) wird nur ausgewählt, nicht doppelt angelegt
+  let vorhanden = gespeichert.find(n => n.toLowerCase() === name.toLowerCase());
+  if (!vorhanden) {
+    vorhanden = name;
+    gespeichert.push(name);
+    speichern();
+  }
+  $("name").value = "";
+  spielerZeichnen();
+};
+
+// ---------- Spiel ----------
+
+const wert = d => d.zahl * d.faktor;
+const summe = liste => liste.reduce((s, d) => s + wert(d), 0);
+
+function dartText(d) {
+  if (d.zahl === 0) return "Daneben";
+  if (d.zahl === 25) return d.faktor === 2 ? "Bullseye" : "25";
+  return FAKTOREN[d.faktor - 1] + " " + d.zahl;
+}
+
+const kopie = liste => liste.map(s => ({ ...s, marks: s.marks.slice() }));
+const komma = zahl => zahl.toFixed(2).replace(".", ",");
+
+// ---------- Cricket ----------
+
+// Trägt einen Dart ein und gibt die Zahl der gewerteten Marks zurück
+function cricketDart(liste, i, d) {
+  const feld = CRICKET.indexOf(d.zahl);
+  if (feld < 0) return 0;
+  const s = liste[i];
+  const schliessen = Math.min(d.faktor, 3 - s.marks[feld]);
+  s.marks[feld] += schliessen;
+  const ueber = d.faktor - schliessen;
+  // Punkte gibt es nur, solange mindestens ein Gegner das Feld noch offen hat
+  if (ueber > 0 && liste.some((g, j) => j !== i && g.marks[feld] < 3)) {
+    s.cpunkte += ueber * d.zahl;
+    return schliessen + ueber;
+  }
+  return schliessen;
+}
+
+// Spielstand inklusive der noch nicht bestätigten Darts
+function cricketStand() {
+  const liste = kopie(spieler);
+  let marks = 0;
+  darts.forEach(d => marks += cricketDart(liste, dran, d));
+  const s = liste[dran];
+  const gewonnen = s.marks.every(m => m === 3) && liste.every(g => s.cpunkte >= g.cpunkte);
+  return { liste: liste, marks: marks, gewonnen: gewonnen };
+}
+
+// ---------- Checkout-Vorschlag ----------
+
+// Ab diesem Rest wird ein Vorschlag angezeigt (Triple 20 bzw. Bullseye)
+const VORSCHLAG_AB = { "Single Out": 60, "Double Out": 50 };
+
+// Alle möglichen Würfe mit Schwierigkeit: je kleiner, desto leichter
+const ALLE_DARTS = [];
+for (let z = 20; z >= 1; z--) {
+  ALLE_DARTS.push({ zahl: z, faktor: 1, schwer: 1 });
+  ALLE_DARTS.push({ zahl: z, faktor: 2, schwer: 3 });
+  ALLE_DARTS.push({ zahl: z, faktor: 3, schwer: 4 });
+}
+ALLE_DARTS.push({ zahl: 25, faktor: 1, schwer: 3 }, { zahl: 25, faktor: 2, schwer: 5 });
+
+// Sucht den Weg mit den wenigsten Darts, bei Gleichstand den leichtesten
+function vorschlag(rest, dartsUebrig, doubleOut) {
+  let weg = null;
+  for (let anzahl = 1; anzahl <= dartsUebrig && !weg; anzahl++) {
+    let beste = Infinity;
+    const suche = (offen, liste, schwer) => {
+      for (const d of ALLE_DARTS) {
+        const neu = offen - wert(d);
+        if (neu < 0) continue;
+        if (liste.length + 1 < anzahl) {
+          suche(neu, [...liste, d], schwer + d.schwer);
+        } else if (neu === 0 && (!doubleOut || d.faktor === 2) && schwer + d.schwer < beste) {
+          beste = schwer + d.schwer;
+          weg = [...liste, d];
+        }
+      }
+    };
+    suche(rest, [], 0);
+  }
+  return weg;
+}
+
+// Bewertet die bisher eingetragenen Darts: "gewonnen", "ueberworfen" oder "offen"
+function status() {
+  if (spielart === "cricket") return cricketStand().gewonnen ? "gewonnen" : "offen";
+  const rest = spieler[dran].rest - summe(darts);
+  const doubleOut = modus === "Double Out";
+  if (rest === 0) {
+    return !doubleOut || darts[darts.length - 1].faktor === 2 ? "gewonnen" : "ueberworfen";
+  }
+  if (rest < 0 || (doubleOut && rest === 1)) return "ueberworfen";
+  return "offen";
+}
+
+// Die Aufnahme ist vollständig nach 3 Darts, beim Gewinnen oder beim Überwerfen
+const fertig = () => darts.length === 3 || (darts.length > 0 && status() !== "offen");
+
+function rechnung() {
+  const text = darts.map(dartText).join(" + ");
+  if (spielart === "x01") return text + " = " + summe(darts);
+  const marks = cricketStand().marks;
+  return text + " = " + marks + (marks === 1 ? " Mark" : " Marks");
+}
+
+// X01: 3-Dart-Average. Cricket: MPR (Marks pro Runde, also pro 3 Darts)
+const schnitt = s => s.geworfen
+  ? komma((spielart === "x01" ? s.punkte : s.treffer) / s.geworfen * 3)
+  : "–";
+
+function x01Zeichnen(stand) {
+  spieler.forEach((s, i) => {
+    const aktiv = i === dran && sieger === null;
+    const d = element($("liste"), "div", "spieler" + (aktiv ? " dran" : ""), "");
+    const links = element(d, "div", "", s.name);
+    element(links, "small", "", "Sets " + s.saetze + " · Legs " + s.legs + " · Ø " + schnitt(s));
+    element(links, "small", "", s.letzte);
+    let rest = s.rest;
+    if (aktiv && stand !== "ueberworfen") rest -= summe(darts);
+    element(d, "span", "rest", rest);
+  });
+}
+
+function cricketZeichnen() {
+  const liste = sieger === null ? cricketStand().liste : spieler;
+  const tabelle = element($("liste"), "table", "", "");
+  const zeile = (titel, inhalt, klasse) => {
+    const tr = element(tabelle, "tr", "", "");
+    element(tr, "th", "", titel);
+    liste.forEach((s, i) => {
+      const aktiv = i === dran && sieger === null;
+      element(tr, "td", klasse + (aktiv ? " dran-spalte" : ""), inhalt(s));
+    });
+  };
+  zeile("", s => s.name, "");
+  CRICKET.forEach((zahl, f) => zeile(zahl === 25 ? "Bull" : zahl, s => ZEICHEN[s.marks[f]], "marke"));
+  zeile("Punkte", s => s.cpunkte, "marke");
+  zeile("Sets", s => s.saetze, "");
+  zeile("Legs", s => s.legs, "");
+  zeile("MPR", schnitt, "");
+}
+
+function zeichnen() {
+  const stand = sieger === null ? status() : "offen";
+  const cricket = spielart === "cricket";
+  $("liste").innerHTML = "";
+  if (cricket) cricketZeichnen();
+  else x01Zeichnen(stand);
+
+  $("darts").innerHTML = "";
+  for (let i = 0; i < 3; i++) {
+    element($("darts"), "div", "dart", darts[i] ? dartText(darts[i]) : "Dart " + (i + 1));
+  }
+
+  let tipp = "";
+  if (!cricket && sieger === null && stand === "offen" && darts.length < 3) {
+    const rest = spieler[dran].rest - summe(darts);
+    if (rest <= VORSCHLAG_AB[modus]) {
+      const weg = vorschlag(rest, 3 - darts.length, modus === "Double Out");
+      if (weg) tipp = "💡 Finish " + rest + ": " + weg.map(dartText).join(" + ");
+    }
+  }
+  $("vorschlag").textContent = tipp;
+
+  $("rechnung").textContent = darts.length ? rechnung() : "";
+
+  $("modusInfo").textContent = (cricket ? "Cricket" : modus + " · " + startwert) + " · " +
+    legsZiel + (legsZiel === 1 ? " Leg" : " Legs") + " pro Set · " +
+    saetzeZiel + (saetzeZiel === 1 ? " Set" : " Sets") + " zum Sieg";
+  $("info").textContent = "Set " + satz + " · Leg " + leg;
+
+  if (sieger !== null) $("meldung").textContent = spieler[sieger].name + " gewinnt das Match!";
+  else if (stand === "ueberworfen") $("meldung").textContent = "Überworfen! Mit OK bestätigen.";
+  else if (stand === "gewonnen") $("meldung").textContent = "Gewonnen! Mit OK bestätigen.";
+  else $("meldung").textContent = darts.length ? "" : ansage;
+
+  [...$("faktoren").children].forEach((b, i) => b.classList.toggle("aktiv", i + 1 === faktor));
+
+  // Bei Cricket zählen nur 15 bis 20 und 25, alles andere ist "Daneben"
+  $("zahlen").classList.toggle("fuenf", !cricket);
+  [...$("zahlen").children].forEach((b, i) => b.hidden = cricket && i + 1 < 15);
+
+  const gesperrt = sieger !== null || fertig();
+  [...$("zahlen").children, ...$("extra").children].forEach(b => b.disabled = gesperrt);
+  // Triple 25 gibt es nicht, daher bei Triple ausblenden
+  $("extra").children[0].style.visibility = faktor === 3 ? "hidden" : "visible";
+  $("loeschen").disabled = darts.length === 0;
+  $("ok").disabled = sieger !== null || !fertig();
+  $("zurueck").disabled = verlauf.length === 0;
+}
+
+function werfen(zahl, f) {
+  if (sieger !== null || fertig()) return;
+  darts.push({ zahl: zahl, faktor: f });
+  faktor = 1;
+  zeichnen();
+}
+
+// Der Beginn rotiert: je Leg um einen Spieler, und jedes neue Set beginnt beim nächsten Spieler
+const beginner = () => (satz - 1 + leg - 1) % spieler.length;
+
+// Stand zu Beginn eines Legs
+const neuesLeg = () => ({ rest: startwert, letzte: "", marks: [0, 0, 0, 0, 0, 0, 0], cpunkte: 0 });
+
+function legGewonnen() {
+  const s = spieler[dran];
+  s.legs++;
+  let text = s.name + " gewinnt das Leg.";
+  if (s.legs === legsZiel) {
+    s.saetze++;
+    if (s.saetze === saetzeZiel) {
+      sieger = dran;
+      return;
+    }
+    text = s.name + " gewinnt das Set.";
+    spieler.forEach(x => x.legs = 0);
+    satz++;
+    leg = 1;
+  } else {
+    leg++;
+  }
+  spieler.forEach(x => Object.assign(x, neuesLeg()));
+  dran = beginner();
+  ansage = text + " " + spieler[dran].name + " beginnt.";
+}
+
+function bestaetigen() {
+  if (sieger !== null || !fertig()) return;
+  // Kompletten Stand merken, damit "Rückgängig" auch über Leg- und Set-Grenzen geht
+  verlauf.push({ spieler: kopie(spieler), dran: dran, darts: darts.slice(), satz: satz, leg: leg, ansage: ansage });
+  const ergebnis = status();
+  const text = rechnung();
+  const s = spieler[dran];
+  ansage = "";
+
+  if (spielart === "cricket") {
+    darts.forEach(d => s.treffer += cricketDart(spieler, dran, d));
+    s.geworfen += darts.length;
+  } else if (ergebnis === "ueberworfen") {
+    // Eine überworfene Aufnahme zählt als 3 Darts ohne Punkte
+    s.geworfen += 3;
+    s.letzte = text + " (überworfen)";
+  } else {
+    s.geworfen += darts.length;
+    s.punkte += summe(darts);
+    s.rest -= summe(darts);
+    s.letzte = text;
+  }
+
+  darts = [];
+  faktor = 1;
+  if (ergebnis === "gewonnen") legGewonnen();
+  else dran = (dran + 1) % spieler.length;
+  zeichnen();
+}
+
+function rueckgaengig() {
+  const alt = verlauf.pop();
+  if (!alt) return;
+  // Die Darts stehen wieder da und können einzeln korrigiert werden
+  ({ spieler, dran, darts, satz, leg, ansage } = alt);
+  faktor = 1;
+  sieger = null;
+  zeichnen();
+}
+
+function starten() {
+  if (!auswahlSpieler.length) return;
+  spieler = auswahlSpieler.map(name => ({ name: name, legs: 0, saetze: 0, punkte: 0, treffer: 0, geworfen: 0, ...neuesLeg() }));
+  dran = 0; darts = []; faktor = 1; verlauf = []; sieger = null;
+  satz = 1; leg = 1; ansage = "";
+  zeigen("spiel");
+  zeichnen();
+}
+
+function einstellungen(art, titel) {
+  spielart = art;
+  $("titel").textContent = titel;
+  $("spielende").hidden = art === "cricket";
+  zeigen("start");
+}
+
+[101, 201, 301, 401, 501, 601, 701, 801, 901].forEach(w => knopf($("punkte"), w, () => {
+  startwert = w;
+  einstellungen("x01", "X01 · " + w);
+}));
+$("cricket").onclick = () => einstellungen("cricket", "Cricket");
+auswahl("modus", ["Single Out", "Double Out"], modus, w => modus = w);
+auswahl("legs", [1, 2, 3, 4, 5], legsZiel, w => legsZiel = w);
+auswahl("saetze", [1, 2, 3, 4, 5], saetzeZiel, w => saetzeZiel = w);
+
+FAKTOREN.forEach((text, i) => knopf($("faktoren"), text, () => { faktor = i + 1; zeichnen(); }));
+for (let z = 1; z <= 20; z++) knopf($("zahlen"), z, () => werfen(z, faktor));
+knopf($("extra"), "25", () => werfen(25, faktor));
+knopf($("extra"), "Daneben", () => werfen(0, 1));
+
+$("los").onclick = starten;
+$("ok").onclick = bestaetigen;
+$("loeschen").onclick = () => { darts.pop(); sieger = null; zeichnen(); };
+$("zurueck").onclick = rueckgaengig;
+$("neu").onclick = () => {
+  if (sieger === null && (verlauf.length || darts.length) && !confirm("Laufendes Spiel abbrechen?")) return;
+  spielerZeichnen();
+  zeigen("start");
+};
+
+$("abbrechen").onclick = () => zeigen("wahl");
+$("navSpiel").onclick = () => zeigen(spielSeite);
+$("navSpieler").onclick = () => zeigen("verwaltung");
+
+spielerZeichnen();
+zeigen("wahl");
+
+// Offline-Nutzung (funktioniert nur über https bzw. localhost)
+if ("serviceWorker" in navigator && location.protocol !== "file:") {
+  navigator.serviceWorker.register("sw.js");
+}
+</script>
+</body>
+</html>
