@@ -1,0 +1,780 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#111111">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<title>Dart Zähler</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { overscroll-behavior-y: contain; }
+  body { margin: 0 auto; max-width: 480px; padding: 12px 12px 90px; font-family: system-ui, sans-serif; background: #111; color: #eee; }
+  h1 { text-align: center; margin: 4px 0 12px; font-size: 1.6rem; }
+  h2 { font-size: 1.1rem; margin: 16px 0 8px; }
+  button, input { font: inherit; font-size: 1.15rem; border: 0; border-radius: 10px; background: #2b2b2b; color: #eee; }
+  button { padding: 12px 0; touch-action: manipulation; }
+  button.aktiv, button.haupt { background: #1b8a4b; }
+  button.warnung { background: #a8322a; }
+  #spielerliste .zeile button.warnung { width: 100px; }
+  button:disabled { opacity: .35; }
+  .raster { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 8px; }
+  .zwei { grid-template-columns: repeat(2, 1fr); }
+  .fuenf { grid-template-columns: repeat(5, 1fr); }
+  .breit { width: 100%; margin-top: 8px; }
+  #neuerSpieler { display: flex; gap: 6px; margin-bottom: 8px; }
+  #name { flex: 1; min-width: 0; padding: 12px; }
+  #neuerSpieler button { padding: 12px 16px; }
+  .zeile { display: flex; gap: 6px; margin-bottom: 6px; }
+  .eintrag { flex: 1; padding: 12px 14px; border-radius: 10px; background: #1d1d1d; }
+  .zeile button:first-child { flex: 1; text-align: left; padding-left: 14px; }
+  #spielerliste .zeile button { flex: none; width: 52px; padding: 12px 0; text-align: center; }
+  #teilnehmer button { display: flex; align-items: center; gap: 10px; padding-right: 14px; }
+  .nummer { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%; border: 2px solid #777; font-weight: bold; }
+  .aktiv .nummer { background: #fff; border-color: #fff; color: #111; }
+  .platz { margin-left: auto; font-size: .95rem; }
+  .spieler { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 14px; margin-bottom: 6px; border-radius: 10px; background: #1d1d1d; border: 5px solid transparent; }
+  .spieler.dran { border-color: #22b35f; }
+  .spieler.dran > div { font-weight: bold; }
+  tr:first-child td.dran-spalte { font-weight: bold; }
+  .spieler small { display: block; color: #aaa; font-weight: normal; }
+  .rest { font-size: 2.2rem; font-weight: bold; }
+  table { width: 100%; border-collapse: collapse; table-layout: fixed; margin-bottom: 8px; text-align: center; background: #1d1d1d; }
+  th, td { padding: 4px 2px; border-bottom: 1px solid #333; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  th:first-child { width: 62px; color: #aaa; }
+  td.marke { font-size: 1.3rem; line-height: 1.2; }
+  .dran-spalte { background: #173d28; }
+  .dart { padding: 10px 0; text-align: center; background: #1d1d1d; border-radius: 10px; min-height: 2.8rem; }
+  #modusInfo { text-align: center; font-weight: bold; padding: 8px; margin-bottom: 4px; border-radius: 10px; background: #1d1d1d; }
+  #info { text-align: center; margin: 0 0 8px; color: #aaa; }
+  #vorschlag { text-align: center; font-weight: bold; color: #4fd68a; min-height: 1.4rem; margin-bottom: 6px; }
+  #rechnung { text-align: center; font-size: 1.15rem; font-weight: bold; min-height: 1.5rem; }
+  #meldung { text-align: center; min-height: 1.4rem; color: #ffb454; margin: 4px 0 8px; }
+  nav { position: fixed; left: 0; right: 0; bottom: 0; margin: 0 auto; max-width: 480px; display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); background: #1d1d1d; }
+  .hinweis { color: #aaa; }
+  body.imspiel { padding-top: 6px; }
+  body.imspiel h1 { display: none; }
+  body.imspiel { padding-bottom: calc(8px + env(safe-area-inset-bottom)); }
+  body.imspiel nav { display: none; }
+  .imspiel #modusInfo { font-size: .85rem; padding: 4px; }
+  .imspiel #info { margin: 0 0 4px; font-size: .85rem; }
+  .imspiel .spieler { padding: 3px 10px; margin-bottom: 4px; }
+  .imspiel .spieler small { font-size: .75rem; }
+  .imspiel .rest { font-size: 1.8rem; }
+  .imspiel table th, .imspiel table td { padding: 0 2px; }
+  .imspiel td.marke { font-size: 1.1rem; }
+  .imspiel #vorschlag { margin-bottom: 4px; min-height: 1.3rem; }
+  .imspiel .dart { padding: 5px 0; min-height: 0; }
+  .imspiel #rechnung { font-size: .95rem; min-height: 1.2rem; }
+  .imspiel #meldung { margin: 0 0 4px; min-height: 1.2rem; }
+  .imspiel .raster { gap: 4px; margin-bottom: 4px; }
+  .imspiel .raster button { padding: 8px 0; }
+  .weitere { text-align: center; color: #aaa; font-size: .8rem; margin-bottom: 4px; }
+  #abfrage { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(0,0,0,.8); }
+  .box { width: 100%; max-width: 420px; padding: 16px; border-radius: 14px; background: #1d1d1d; text-align: center; }
+  #bahn { position: relative; height: 64px; margin: 16px 0 8px; border-radius: 32px; background: #2b2b2b; user-select: none; }
+  #bahn span { display: block; line-height: 64px; padding-left: 40px; color: #aaa; }
+  #griff { position: absolute; top: 4px; left: 4px; width: 56px; height: 56px; border-radius: 50%; background: #a8322a; line-height: 56px; font-size: 1.5rem; touch-action: none; cursor: grab; }
+  /* Große Spielerfelder, solange alles auf den Bildschirm passt */
+  .imspiel #liste.gross .spieler { padding: 4px 12px; margin-bottom: 5px; }
+  .imspiel #liste.gross .spieler > div { font-size: 1.45rem; line-height: 1.2; }
+  .imspiel #liste.gross .spieler small { font-size: 1rem; }
+  .imspiel #liste.gross .rest { font-size: 2.8rem; }
+  .imspiel .spieler small.letzte { color: #ffd479; }
+  .imspiel #darts { border-top: 2px solid #555; padding-top: 6px; margin-top: 2px; }
+  .imspiel #faktoren button, .imspiel #zahlen button, .imspiel #extra button { padding: 12px 0; font-size: 1.35rem; }
+  .imspiel #vorschlag { min-height: 1.2rem; margin-bottom: 2px; }
+  .imspiel #rechnung:empty { display: none; }
+  .unten { display: flex; gap: 6px; margin-top: 4px; }
+  .unten #zurueck { flex: 1; padding: 8px 0; }
+  .unten #neu { flex: none; padding: 8px 12px; font-size: .85rem; color: #aaa; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<h1>Dart Zähler</h1>
+
+<section id="wahl">
+  <h2>Spiel auswählen</h2>
+  <h2>X01</h2>
+  <div class="raster" id="punkte"></div>
+  <h2>Cricket</h2>
+  <button class="breit" id="cricket">Cricket</button>
+</section>
+
+<section id="start" hidden>
+  <h2 id="titel"></h2>
+  <div id="spielende">
+    <h2>Spielende</h2>
+    <div class="raster zwei" id="modus"></div>
+  </div>
+  <h2>Legs zum Set-Gewinn</h2>
+  <div class="raster fuenf" id="legs"></div>
+  <h2>Sets zum Sieg</h2>
+  <div class="raster fuenf" id="saetze"></div>
+  <h2>Mitspieler (antippen in Wurfreihenfolge)</h2>
+  <p class="hinweis" id="keine">Noch keine Spieler. Lege sie unten unter „Spieler“ an.</p>
+  <div id="teilnehmer"></div>
+  <button class="haupt breit" id="los">Spiel starten</button>
+  <button class="breit" id="abbrechen">Zurück zur Spielauswahl</button>
+</section>
+
+<section id="verwaltung" hidden>
+  <h2>Spieler anlegen</h2>
+  <form id="neuerSpieler">
+    <input id="name" placeholder="Neuer Name" maxlength="20" autocomplete="off">
+    <button class="haupt">Anlegen</button>
+  </form>
+  <div id="spielerliste"></div>
+</section>
+
+<section id="spiel" hidden>
+  <div id="modusInfo"></div>
+  <p id="info"></p>
+  <div id="liste"></div>
+  <div id="vorschlag"></div>
+  <div class="raster" id="darts"></div>
+  <div id="rechnung"></div>
+  <div id="meldung"></div>
+  <div class="raster" id="faktoren"></div>
+  <div class="raster fuenf" id="zahlen"></div>
+  <div class="raster zwei" id="extra"></div>
+  <div class="raster zwei">
+    <button id="loeschen">⌫ Dart löschen</button>
+    <button id="ok" class="haupt">Aufnahme OK</button>
+  </div>
+  <div class="unten">
+    <button id="zurueck">Letzte Aufnahme rückgängig</button>
+    <button id="neu">Neues Spiel</button>
+  </div>
+</section>
+
+<div id="abfrage" hidden>
+  <div class="box">
+    <h2>Neues Spiel starten?</h2>
+    <p class="hinweis">Das laufende Spiel wird beendet.</p>
+    <div id="bahn"><span>Nach rechts wischen ➜</span><div id="griff">➜</div></div>
+    <button class="breit" id="weiterspielen">Weiterspielen</button>
+  </div>
+</div>
+
+<nav>
+  <button id="navSpiel">🎯 Spiel</button>
+  <button id="navSpieler">👤 Spieler</button>
+</nav>
+
+<script>
+const $ = id => document.getElementById(id);
+const SCHLUESSEL = "dartSpieler";
+const SPIEL_SCHLUESSEL = "dartLaufendesSpiel";
+const FAKTOREN = ["Single", "Double", "Triple"];
+
+const CRICKET = [20, 19, 18, 17, 16, 15, 25];
+const ZEICHEN = ["", "╱", "╳", "Ⓧ"];
+
+let spielart = "x01", startwert = 501, modus = "Single Out";
+let gespeichert = laden(), auswahlSpieler = [];
+let spieler = [], dran = 0, darts = [], faktor = 1, verlauf = [], sieger = null;
+let legsZiel = 3, saetzeZiel = 1, satz = 1, leg = 1, ansage = "";
+
+function laden() {
+  try {
+    const daten = JSON.parse(localStorage.getItem(SCHLUESSEL));
+    return Array.isArray(daten) ? daten : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function speichern() {
+  try {
+    localStorage.setItem(SCHLUESSEL, JSON.stringify(gespeichert));
+  } catch (e) {
+    alert("Spieler konnten nicht gespeichert werden.");
+  }
+}
+
+function knopf(ziel, text, aktion) {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.textContent = text;
+  b.onclick = aktion;
+  ziel.appendChild(b);
+  return b;
+}
+
+// Rückfrage direkt auf dem Button, weil manche Browser confirm() unterdrücken:
+// erster Tipp zeigt die Frage, zweiter Tipp innerhalb von 3 Sekunden bestätigt
+function bestaetigt(b, frage) {
+  if (b.dataset.frage) {
+    zuruecksetzen(b);
+    return true;
+  }
+  b.dataset.frage = b.textContent;
+  b.textContent = frage;
+  b.classList.add("warnung");
+  b.timer = setTimeout(() => zuruecksetzen(b), 3000);
+  return false;
+}
+
+function zuruecksetzen(b) {
+  if (!b.dataset.frage) return;
+  clearTimeout(b.timer);
+  b.textContent = b.dataset.frage;
+  delete b.dataset.frage;
+  b.classList.remove("warnung");
+}
+
+// Schieber: nur ganz nach rechts gezogen gilt als Bestätigung
+function schieberEinrichten(bestaetigen) {
+  const griff = $("griff");
+  let start = null, weg = 0;
+  const maximum = () => $("bahn").clientWidth - griff.offsetWidth - 8;
+  const setzen = x => { weg = x; griff.style.transform = "translateX(" + x + "px)"; };
+
+  griff.onpointerdown = e => {
+    start = e.clientX;
+    griff.setPointerCapture(e.pointerId);
+  };
+  griff.onpointermove = e => {
+    if (start !== null) setzen(Math.max(0, Math.min(maximum(), e.clientX - start)));
+  };
+  griff.onpointerup = () => {
+    if (start === null) return;
+    start = null;
+    const geschafft = weg >= maximum() - 6;
+    setzen(0);
+    if (geschafft) bestaetigen();
+  };
+  griff.onpointercancel = () => { start = null; setzen(0); };
+}
+
+function element(ziel, tag, klasse, text) {
+  const e = document.createElement(tag);
+  e.className = klasse;
+  e.textContent = text;
+  ziel.appendChild(e);
+  return e;
+}
+
+function auswahl(ziel, werte, aktuell, setzen) {
+  werte.forEach(w => {
+    const b = knopf($(ziel), w, () => {
+      setzen(w);
+      [...$(ziel).children].forEach(x => x.classList.toggle("aktiv", x === b));
+    });
+    if (w === aktuell) b.classList.add("aktiv");
+  });
+}
+
+// ---------- Laufendes Spiel sichern ----------
+
+function spielSichern() {
+  try {
+    localStorage.setItem(SPIEL_SCHLUESSEL, JSON.stringify({
+      spielart, startwert, modus, legsZiel, saetzeZiel, spieler, dran, darts, faktor, verlauf, sieger, satz, leg, ansage, startspieler
+    }));
+  } catch (e) {
+    // Speicher voll oder gesperrt: das Spiel läuft trotzdem weiter
+  }
+}
+
+function spielVergessen() {
+  try { localStorage.removeItem(SPIEL_SCHLUESSEL); } catch (e) {}
+}
+
+function spielWiederherstellen() {
+  try {
+    const g = JSON.parse(localStorage.getItem(SPIEL_SCHLUESSEL));
+    if (!g || !g.spieler || !g.spieler.length) return false;
+    ({ spielart, startwert, modus, legsZiel, saetzeZiel, spieler, dran, darts, faktor, verlauf, sieger, satz, leg, ansage } = g);
+    // Ältere Spielstände kennen den Startspieler noch nicht
+    startspieler = g.startspieler ?? (satz - 1 + leg - 1) % spieler.length;
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+// ---------- Spielerverwaltung ----------
+
+function spielerZeichnen() {
+  const teilnehmer = $("teilnehmer");
+  const verwaltung = $("spielerliste");
+  teilnehmer.innerHTML = "";
+  verwaltung.innerHTML = "";
+  gespeichert.forEach(name => {
+    // Auswahl für das aktuelle Spiel
+    const platz = auswahlSpieler.indexOf(name);
+    const wahl = knopf(element(teilnehmer, "div", "zeile", ""), "", () => {
+      if (platz >= 0) auswahlSpieler.splice(platz, 1);
+      else auswahlSpieler.push(name);
+      spielerZeichnen();
+    });
+    // Nummer zeigt die Wurfreihenfolge
+    element(wahl, "span", "nummer", platz >= 0 ? platz + 1 : "");
+    element(wahl, "span", "", name);
+    if (platz >= 0) {
+      wahl.classList.add("aktiv");
+      element(wahl, "span", "platz", (platz + 1) + ". Spieler");
+    }
+
+    // Verwaltung mit Löschen
+    const zeile = element(verwaltung, "div", "zeile", "");
+    element(zeile, "div", "eintrag", name);
+    const weg = knopf(zeile, "✕", () => {
+      if (!bestaetigt(weg, "Löschen?")) return;
+      gespeichert = gespeichert.filter(n => n !== name);
+      auswahlSpieler = auswahlSpieler.filter(n => n !== name);
+      speichern();
+      spielerZeichnen();
+    });
+  });
+  $("keine").hidden = gespeichert.length > 0;
+  $("los").disabled = auswahlSpieler.length === 0;
+}
+
+// ---------- Menü ----------
+
+// Merkt sich, was unter "Spiel" zuletzt offen war, damit ein laufendes Spiel erhalten bleibt
+let spielSeite = "wahl";
+
+function zeigen(seite) {
+  if (seite !== "verwaltung") spielSeite = seite;
+  ["wahl", "start", "spiel", "verwaltung"].forEach(id => $(id).hidden = id !== seite);
+  $("navSpiel").classList.toggle("aktiv", seite !== "verwaltung");
+  $("navSpieler").classList.toggle("aktiv", seite === "verwaltung");
+  document.body.classList.toggle("imspiel", seite === "spiel");
+  window.scrollTo(0, 0);
+  if (seite === "spiel" && spieler.length) einpassen();
+}
+
+$("neuerSpieler").onsubmit = ereignis => {
+  ereignis.preventDefault();
+  const name = $("name").value.trim();
+  if (!name) return;
+  // Gleicher Name (auch anders geschrieben) wird nur ausgewählt, nicht doppelt angelegt
+  let vorhanden = gespeichert.find(n => n.toLowerCase() === name.toLowerCase());
+  if (!vorhanden) {
+    vorhanden = name;
+    gespeichert.push(name);
+    speichern();
+  }
+  $("name").value = "";
+  spielerZeichnen();
+};
+
+// ---------- Ton ----------
+
+let audio = null;
+
+// Dumpfes "Tock" wie ein Pfeil im Filz, direkt erzeugt (keine Tondatei nötig, geht offline)
+// Eigene Aufnahme (Pfeil auf Filzscheibe), direkt in der Datei gespeichert
+const TREFFER = "UklGRpI8AABXQVZFZm10IBAAAAABAAEAIlYAAESsAAACABAATElTVBoAAABJTkZPSVNGVA4AAABMYXZmNjAuMTYuMTAxAGRhdGFMPAAAAAAAAAAAAAAAAAAAAAABAAEAAQACAAMAAgACAAMABAADAAQAAwACAAMAAgACAAQABAAEAAUABQAFAAUAAwABAAAAAAAAAAEABAAIAAYABQAGAAYABwAEAAEABQAIAAkACgAGAAEA/v/7//3///8AAAIABgAEAAAABAABAAIACgAFAAIAAwD+//7/+//4//D/6v/0//L/8v8CAAIA/P/9//r/+f/4//L/6//n/+b/5v/s/+//5f/h/+f/6f/o/+z/9f/4//H/5v/g/+H/7P/z//D/+P8BAP///v8AAP7/AgAEAAIABAAFAP//9f/s/+b/6v/x//H/9f/9/wEA/v/3//L/7P/w//j/+P/4//T/7//3//z/AgAFAP7/BAAGAAEABwAFAPv/+P/5//j/9////wIA/v/9//3/+//9/wIAAAD4//P/8v/y//P/9/8FAAMA9v/y/+7/9v/8//r/BwALAP////8DAAEA///9/wMABQAEAAwADwANAAgA/v/5//j//P/+//n/+P/7//r/+f/0/+7/7//5/wAABwAPABIAFAAOAAEA/P/6////CQAGAAUABAAEAA0AEwAYABcADwAKAAYAAgAEAAMA/P/7////BAAKABYAHQAXABoAHwAaABcAEwAJAP//AgAJAAMABQAKAAQAAAD9/wIADQAOAAkAAwACAAIA+v/0/+//5P/Z/9z/6v/t//j/AAACAAIA/P/8//7///8FAAUAAgADAA0ACwAHAAkA+P/5/wIABAAGAAYABgACAAIAAQD7/w4AEgAZACUAJAAqACwAKQAsACEALgAsAEMAQQA2ADEAMQA1ACMAEQAIAOr/6f/j/8v/wP/X/wIA9//0/xEA9f/i/63/5/9EACsACwD7/y8AWQAVAEsAFQDNAEABqAC4ANn/2v/QAHAASf/4/aH+SwBb/3f+KvxG+2kBkQVyA3EDdQLt/df8b//K/w4AzgAv/0D5N/e4+Lr5zfwk/7P7afnj9F/zDP1F/JH0uPGf7ifrGe7p8yj6cP4p/h79APx8/0wAQQP7BP79n/yz+zj6Svxp/48D4gOaAAwDeQdJCS0L7Qf7AkX8Z/xx/+3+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5f/h/9v/1f/P/8j/xv/B/7n/uP+2/7T/t/+4/7z/wP/B/8f/zf/N/9f/3f/g/+X/6//w//b//f/+/wAABQALAA8ADAAKAA4AEgASABIAEAAWABgAGQAfACIAIwAmACkALwA1ADcARABKAFMAXgBmAGsAcgB3AHoAgACBAIcAigCOAIsAjACOAIoAhwCCAIEAhACHAIQAgQB+AIAAggCDAIUAjQCOAI8AkwCUAJYAmQCaAJYAjgCJAIIAhQCSAJUAigCCAIIAgwB5AGIASAA8AFoAiwCuAK8AfQA0ANf/uP8IAKUAEwETAZ8AJQDQ/7H/zv/8/xwAFQD1/9X/2v/2/xsAOQA4AB8A9//i/+r/9//6/+P/x/+x/57/g/90/8T/ZwCdADUAtf9E/y//fv/a/+3/3P/O/7v/p/+7//D/CgAEANz/rv+X/5L/k/+X/6f/vf/d/+j/4P/d/+f/6//c/87/yv/S/9z/5//r//D/9P/0//L/7//1/////v/t/93/2//s/wAABgATACMAKQAdAAoA/f///wgAEgATABgAIAAiAB8AHwAeABsAGwAYABUAGQAXAAcA+f/2//v/AAAKABMADgAQABoALgA6AD4APQA0AB4ADwAYAB8AGQAMAAYABgAJAA4AEwAgAC4ALwAwADgANQAtADIALwAcAAwABwAGAAAA+f/1//3/CwAdACUAHAARAAcA/P///w0AEQAaACwAJQAKAP7/+v/4//7/CwAKAAcABgD///D/6P/t//n//v/+//r/8f/x/+v/3//c/9z/2//c/9j/zf/N/8v/vf+z/7P/tv/B/9D/0//S/8X/sP+k/6r/tf+9/7n/rv+m/6T/qf+z/7r/wv/J/83/x/+5/6n/oP+d/5v/n/+l/6b/q/+3/7//wP+//7v/u/+//7z/tP+x/7T/uv/B/8X/vf+7/7z/vv/D/87/2f/g/+X/5//r/+n/4v/c/+D/6P/x//j/9//1//X//P8AAAAAAgAFAP7/+v/9//z///8EAAoADwAWABUAFAAVABUAFAAUABMAEQATABQAGAAdAB8AIAAhACIAIgAjACYAKAAmACIAIAAeAB4AHQAcACAAIwAnACcAIgAcABcAFAAWABgAFwAZABYADAAJAA0ADgALAAsACgAIAAwADQAKAAcABgAGAAUAAQD//wAAAAD////////+//7//P/5//f/9v/1//T/9P/1//X/9f/1//b/9//3//f/9//1//X/9//4//n/+v/5//X/8v/z//T/9v/4//v//P/8//z//f///wAAAAAAAAAAAwAFAAUAAwACAAEAAgAFAAUABgAGAAUABQAGAAYABwAIAAcABgAFAAYABgAGAAYABgAGAAcACAAGAAUABQAFAAcACQAJAAgABgAFAAUABQAGAAYABQAEAAQABAAEAAQAAwADAAMAAwADAAIAAQABAAEAAQABAAEAAQABAAEAAAAAAAAAAAAAAA==";
+let trefferPuffer = null;
+
+function dartSound() {
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    audio.resume();
+    const spielen = () => {
+      const quelle = audio.createBufferSource();
+      quelle.buffer = trefferPuffer;
+      quelle.connect(audio.destination);
+      quelle.start();
+    };
+    if (trefferPuffer) return spielen();
+    const bytes = Uint8Array.from(atob(TREFFER), c => c.charCodeAt(0));
+    audio.decodeAudioData(bytes.buffer).then(p => { trefferPuffer = p; spielen(); }).catch(() => {});
+  } catch (e) {}
+}
+
+// ---------- Bildschirm bleibt an ----------
+
+let sperre = null, sperreLaeuft = false;
+
+async function bildschirmAn() {
+  const noetig = !$("spiel").hidden && sieger === null && document.visibilityState === "visible";
+  try {
+    if (noetig && !sperre && !sperreLaeuft && "wakeLock" in navigator) {
+      sperreLaeuft = true;
+      sperre = await navigator.wakeLock.request("screen");
+      sperre.addEventListener("release", () => sperre = null);
+    } else if (!noetig && sperre) {
+      await sperre.release();
+    }
+  } catch (e) {}
+  sperreLaeuft = false;
+}
+document.addEventListener("visibilitychange", bildschirmAn);
+document.addEventListener("click", () => setTimeout(bildschirmAn));
+
+// ---------- Spiel ----------
+
+const wert = d => d.zahl * d.faktor;
+const summe = liste => liste.reduce((s, d) => s + wert(d), 0);
+
+function dartText(d) {
+  if (d.zahl === 0) return "Daneben";
+  if (d.zahl === 25) return d.faktor === 2 ? "Bullseye" : "Bull";
+  return FAKTOREN[d.faktor - 1] + " " + d.zahl;
+}
+
+const kopie = liste => liste.map(s => ({ ...s, marks: s.marks.slice() }));
+const komma = zahl => zahl.toFixed(2).replace(".", ",");
+
+// ---------- Cricket ----------
+
+// Trägt einen Dart ein und gibt die Zahl der gewerteten Marks zurück
+function cricketDart(liste, i, d) {
+  const feld = CRICKET.indexOf(d.zahl);
+  if (feld < 0) return 0;
+  const s = liste[i];
+  const schliessen = Math.min(d.faktor, 3 - s.marks[feld]);
+  s.marks[feld] += schliessen;
+  const ueber = d.faktor - schliessen;
+  // Punkte gibt es nur, solange mindestens ein Gegner das Feld noch offen hat
+  if (ueber > 0 && liste.some((g, j) => j !== i && g.marks[feld] < 3)) {
+    s.cpunkte += ueber * d.zahl;
+    return schliessen + ueber;
+  }
+  return schliessen;
+}
+
+// Spielstand inklusive der noch nicht bestätigten Darts
+function cricketStand() {
+  const liste = kopie(spieler);
+  let marks = 0;
+  darts.forEach(d => marks += cricketDart(liste, dran, d));
+  const s = liste[dran];
+  const gewonnen = s.marks.every(m => m === 3) && liste.every(g => s.cpunkte >= g.cpunkte);
+  return { liste: liste, marks: marks, gewonnen: gewonnen };
+}
+
+// ---------- Checkout-Vorschlag ----------
+
+// Ab diesem Rest wird ein Vorschlag angezeigt
+const VORSCHLAG_AB = 170;
+
+// Kurzschreibweise: T20, D19, 12
+function kurz(d) {
+  if (d.zahl === 25) return d.faktor === 2 ? "Bullseye" : "Bull";
+  return ["", "D", "T"][d.faktor - 1] + d.zahl;
+}
+
+// Alle möglichen Würfe mit Schwierigkeit: je kleiner, desto leichter
+const ALLE_DARTS = [];
+for (let z = 20; z >= 1; z--) {
+  ALLE_DARTS.push({ zahl: z, faktor: 1, schwer: 1 });
+  ALLE_DARTS.push({ zahl: z, faktor: 2, schwer: 3 });
+  ALLE_DARTS.push({ zahl: z, faktor: 3, schwer: 4 });
+}
+ALLE_DARTS.push({ zahl: 25, faktor: 1, schwer: 3 }, { zahl: 25, faktor: 2, schwer: 5 });
+
+// Sucht den Weg mit den wenigsten Darts, bei Gleichstand den leichtesten
+function vorschlag(rest, dartsUebrig, doubleOut) {
+  let weg = null;
+  for (let anzahl = 1; anzahl <= dartsUebrig && !weg; anzahl++) {
+    let beste = Infinity;
+    const suche = (offen, liste, schwer) => {
+      for (const d of ALLE_DARTS) {
+        const neu = offen - wert(d);
+        if (neu < 0) continue;
+        if (liste.length + 1 < anzahl) {
+          suche(neu, [...liste, d], schwer + d.schwer);
+        } else if (neu === 0 && (!doubleOut || d.faktor === 2) && schwer + d.schwer < beste) {
+          beste = schwer + d.schwer;
+          weg = [...liste, d];
+        }
+      }
+    };
+    suche(rest, [], 0);
+  }
+  return weg;
+}
+
+// Bewertet die bisher eingetragenen Darts: "gewonnen", "ueberworfen" oder "offen"
+function status() {
+  if (spielart === "cricket") return cricketStand().gewonnen ? "gewonnen" : "offen";
+  const rest = spieler[dran].rest - summe(darts);
+  const doubleOut = modus === "Double Out";
+  if (rest === 0) {
+    return !doubleOut || darts[darts.length - 1].faktor === 2 ? "gewonnen" : "ueberworfen";
+  }
+  if (rest < 0 || (doubleOut && rest === 1)) return "ueberworfen";
+  return "offen";
+}
+
+// Die Aufnahme ist vollständig nach 3 Darts, beim Gewinnen oder beim Überwerfen
+const fertig = () => darts.length === 3 || (darts.length > 0 && status() !== "offen");
+
+function rechnung() {
+  const text = darts.map(dartText).join(" + ");
+  if (spielart === "x01") return text + " = " + summe(darts);
+  const marks = cricketStand().marks;
+  return text + " = " + marks + (marks === 1 ? " Mark" : " Marks");
+}
+
+// X01: 3-Dart-Average. Cricket: MPR (Marks pro Runde, also pro 3 Darts)
+const schnitt = s => s.geworfen
+  ? komma((spielart === "x01" ? s.punkte : s.treffer) / s.geworfen * 3)
+  : "–";
+
+function x01Zeichnen(stand) {
+  spieler.forEach((s, i) => {
+    const aktiv = i === dran && sieger === null;
+    const d = element($("liste"), "div", "spieler" + (aktiv ? " dran" : ""), "");
+    const links = element(d, "div", "", s.name);
+    element(links, "small", "", "Sets " + s.saetze + " · Legs " + s.legs + " · Ø " + schnitt(s));
+    if (s.letzte) element(links, "small", "letzte", "Zuletzt: " + s.letzte);
+    let rest = s.rest;
+    if (aktiv && stand !== "ueberworfen") rest -= summe(darts);
+    element(d, "span", "rest", rest);
+  });
+}
+
+function cricketZeichnen() {
+  const liste = sieger === null ? cricketStand().liste : spieler;
+  const tabelle = element($("liste"), "table", "", "");
+  const zeile = (titel, inhalt, klasse) => {
+    const tr = element(tabelle, "tr", "", "");
+    element(tr, "th", "", titel);
+    liste.forEach((s, i) => {
+      const aktiv = i === dran && sieger === null;
+      element(tr, "td", klasse + (aktiv ? " dran-spalte" : ""), inhalt(s));
+    });
+  };
+  zeile("", s => s.name, "");
+  CRICKET.forEach((zahl, f) => zeile(zahl === 25 ? "Bull" : zahl, s => ZEICHEN[s.marks[f]], "marke"));
+  zeile("Punkte", s => s.cpunkte, "marke");
+  zeile("Sets", s => s.saetze, "");
+  zeile("Legs", s => s.legs, "");
+  zeile("MPR", schnitt, "");
+}
+
+// Blendet Spieler aus, bis die Tasten auf den Bildschirm passen.
+// Der aktive und der nächste Spieler bleiben immer sichtbar.
+function einpassen() {
+  if ($("spiel").hidden || spielart !== "x01") return;
+  const karten = [...$("liste").querySelectorAll(".spieler")];
+  karten.forEach(k => k.hidden = false);
+  $("liste").querySelectorAll(".weitere").forEach(h => h.remove());
+  const hinweis = element($("liste"), "div", "weitere", "");
+  hinweis.hidden = true;
+  const passt = () => $("ok").getBoundingClientRect().bottom + window.scrollY <=
+    window.innerHeight - document.querySelector("nav").offsetHeight;
+  const n = karten.length;
+  $("liste").classList.add("gross");
+  if (!passt()) $("liste").classList.remove("gross");
+  // Zuerst den ausblenden, der am längsten nicht an der Reihe ist
+  for (let abstand = n - 1; abstand >= 2 && !passt(); abstand--) {
+    karten[(dran + abstand) % n].hidden = true;
+    const weg = karten.filter(k => k.hidden).length;
+    hinweis.textContent = "+ " + weg + " weitere Spieler ausgeblendet";
+    hinweis.hidden = false;
+  }
+}
+
+function zeichnen() {
+  const stand = sieger === null ? status() : "offen";
+  const cricket = spielart === "cricket";
+  $("liste").innerHTML = "";
+  if (cricket) cricketZeichnen();
+  else x01Zeichnen(stand);
+
+  $("darts").innerHTML = "";
+  for (let i = 0; i < 3; i++) {
+    element($("darts"), "div", "dart", darts[i] ? dartText(darts[i]) : "Dart " + (i + 1));
+  }
+
+  let tipp = "";
+  if (!cricket && sieger === null && stand === "offen" && darts.length < 3) {
+    const rest = spieler[dran].rest - summe(darts);
+    if (rest <= VORSCHLAG_AB) {
+      const weg = vorschlag(rest, 3 - darts.length, modus === "Double Out");
+      if (weg) tipp = "💡 Finish " + rest + ": " + weg.map(kurz).join(" | ");
+    }
+  }
+  $("vorschlag").textContent = tipp;
+
+  $("rechnung").textContent = darts.length ? rechnung() : "";
+
+  $("modusInfo").textContent = (cricket ? "Cricket" : modus + " · " + startwert) + " · " +
+    legsZiel + (legsZiel === 1 ? " Leg" : " Legs") + " pro Set · " +
+    saetzeZiel + (saetzeZiel === 1 ? " Set" : " Sets") + " zum Sieg";
+  $("info").textContent = "Set " + satz + " · Leg " + leg;
+
+  if (sieger !== null) $("meldung").textContent = spieler[sieger].name + " gewinnt das Match!";
+  else if (stand === "ueberworfen") $("meldung").textContent = "Überworfen! Mit OK bestätigen.";
+  else if (stand === "gewonnen") $("meldung").textContent = "Gewonnen! Mit OK bestätigen.";
+  else $("meldung").textContent = darts.length ? "" : ansage;
+
+  [...$("faktoren").children].forEach((b, i) => b.classList.toggle("aktiv", i + 1 === faktor));
+
+  // Bei Cricket zählen nur 15 bis 20 und 25, alles andere ist "Daneben"
+  $("zahlen").classList.toggle("fuenf", !cricket);
+  [...$("zahlen").children].forEach((b, i) => b.hidden = cricket && i + 1 < 15);
+
+  const gesperrt = sieger !== null || fertig();
+  [...$("zahlen").children, ...$("extra").children].forEach(b => b.disabled = gesperrt);
+  // Triple 25 gibt es nicht, daher bei Triple ausblenden
+  $("extra").children[0].style.visibility = faktor === 3 ? "hidden" : "visible";
+  $("loeschen").disabled = darts.length === 0;
+  $("ok").disabled = sieger !== null || !fertig();
+  $("zurueck").disabled = verlauf.length === 0;
+  einpassen();
+  spielSichern();
+}
+
+function werfen(zahl, f) {
+  if (sieger !== null || fertig()) return;
+  darts.push({ zahl: zahl, faktor: f });
+  faktor = 1;
+  zeichnen();
+}
+
+// Jedes neue Leg beginnt der nächste Spieler, auch über Set-Grenzen hinweg
+let startspieler = 0;
+
+// Stand zu Beginn eines Legs
+const neuesLeg = () => ({ rest: startwert, letzte: "", marks: [0, 0, 0, 0, 0, 0, 0], cpunkte: 0 });
+
+function legGewonnen() {
+  const s = spieler[dran];
+  s.legs++;
+  let text = s.name + " gewinnt das Leg.";
+  if (s.legs === legsZiel) {
+    s.saetze++;
+    if (s.saetze === saetzeZiel) {
+      sieger = dran;
+      return;
+    }
+    text = s.name + " gewinnt das Set.";
+    spieler.forEach(x => x.legs = 0);
+    satz++;
+    leg = 1;
+  } else {
+    leg++;
+  }
+  spieler.forEach(x => Object.assign(x, neuesLeg()));
+  startspieler = (startspieler + 1) % spieler.length;
+  dran = startspieler;
+  ansage = text + " " + spieler[dran].name + " beginnt.";
+}
+
+function bestaetigen() {
+  if (sieger !== null || !fertig()) return;
+  dartSound();
+  // Kompletten Stand merken, damit "Rückgängig" auch über Leg- und Set-Grenzen geht
+  verlauf.push({ spieler: kopie(spieler), dran: dran, darts: darts.slice(), satz: satz, leg: leg, ansage: ansage, startspieler: startspieler });
+  const ergebnis = status();
+  const text = rechnung();
+  const s = spieler[dran];
+  ansage = "";
+
+  if (spielart === "cricket") {
+    darts.forEach(d => s.treffer += cricketDart(spieler, dran, d));
+    s.geworfen += darts.length;
+  } else if (ergebnis === "ueberworfen") {
+    // Eine überworfene Aufnahme zählt als 3 Darts ohne Punkte
+    s.geworfen += 3;
+    s.letzte = "überworfen";
+  } else {
+    s.geworfen += darts.length;
+    s.punkte += summe(darts);
+    s.rest -= summe(darts);
+    s.letzte = darts.map(d => d.zahl ? kurz(d) : "0").join(" | ") + " = " + summe(darts);
+  }
+
+  darts = [];
+  faktor = 1;
+  if (ergebnis === "gewonnen") legGewonnen();
+  else dran = (dran + 1) % spieler.length;
+  zeichnen();
+  window.scrollTo(0, 0);
+}
+
+function rueckgaengig() {
+  const alt = verlauf.pop();
+  if (!alt) return;
+  // Die Darts stehen wieder da und können einzeln korrigiert werden
+  ({ spieler, dran, darts, satz, leg, ansage } = alt);
+  startspieler = alt.startspieler ?? startspieler;
+  faktor = 1;
+  sieger = null;
+  zeichnen();
+}
+
+function starten() {
+  if (!auswahlSpieler.length) return;
+  spieler = auswahlSpieler.map(name => ({ name: name, legs: 0, saetze: 0, punkte: 0, treffer: 0, geworfen: 0, ...neuesLeg() }));
+  dran = 0; darts = []; faktor = 1; verlauf = []; sieger = null;
+  satz = 1; leg = 1; ansage = ""; startspieler = 0;
+  zeigen("spiel");
+  zeichnen();
+}
+
+function einstellungen(art, titel) {
+  spielart = art;
+  $("titel").textContent = titel;
+  $("spielende").hidden = art === "cricket";
+  zeigen("start");
+}
+
+[101, 201, 301, 401, 501, 601, 701, 801, 901].forEach(w => knopf($("punkte"), w, () => {
+  startwert = w;
+  einstellungen("x01", "X01 · " + w);
+}));
+$("cricket").onclick = () => einstellungen("cricket", "Cricket");
+auswahl("modus", ["Single Out", "Double Out"], modus, w => modus = w);
+auswahl("legs", [1, 2, 3, 4, 5], legsZiel, w => legsZiel = w);
+auswahl("saetze", [1, 2, 3, 4, 5], saetzeZiel, w => saetzeZiel = w);
+
+FAKTOREN.forEach((text, i) => knopf($("faktoren"), text, () => { faktor = i + 1; zeichnen(); }));
+for (let z = 1; z <= 20; z++) knopf($("zahlen"), z, () => werfen(z, faktor));
+knopf($("extra"), "25", () => werfen(25, faktor));
+knopf($("extra"), "Daneben", () => werfen(0, 1));
+
+$("los").onclick = starten;
+$("ok").onclick = bestaetigen;
+$("loeschen").onclick = () => { darts.pop(); sieger = null; zeichnen(); };
+$("zurueck").onclick = rueckgaengig;
+function neuesSpiel() {
+  $("abfrage").hidden = true;
+  spielVergessen();
+  spieler = [];
+  spielerZeichnen();
+  zeigen("start");
+}
+
+$("neu").onclick = () => {
+  // Nachfragen nur, wenn wirklich ein Spiel läuft
+  if (sieger === null && (verlauf.length || darts.length)) $("abfrage").hidden = false;
+  else neuesSpiel();
+};
+$("weiterspielen").onclick = () => $("abfrage").hidden = true;
+schieberEinrichten(neuesSpiel);
+
+$("abbrechen").onclick = () => zeigen("wahl");
+$("navSpiel").onclick = () => zeigen(spielSeite);
+$("navSpieler").onclick = () => zeigen("verwaltung");
+
+spielerZeichnen();
+window.addEventListener("resize", einpassen);
+if (spielWiederherstellen()) {
+  $("titel").textContent = spielart === "cricket" ? "Cricket" : "X01 · " + startwert;
+  $("spielende").hidden = spielart === "cricket";
+  zeigen("spiel");
+  zeichnen();
+} else {
+  zeigen("wahl");
+}
+
+// Offline-Nutzung (funktioniert nur über https bzw. localhost)
+if ("serviceWorker" in navigator && location.protocol !== "file:") {
+  navigator.serviceWorker.register("sw.js");
+}
+</script>
+</body>
+</html>
