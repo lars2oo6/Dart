@@ -84,11 +84,17 @@
   .imspiel .spieler small.letzte { color: #ffd479; }
   .imspiel #darts { border-top: 2px solid #555; padding-top: 6px; margin-top: 2px; }
   .imspiel #faktoren button, .imspiel #zahlen button, .imspiel #extra button { padding: 12px 0; font-size: 1.35rem; }
-  .imspiel #vorschlag { min-height: 1.2rem; margin-bottom: 2px; }
-  .imspiel #rechnung:empty { display: none; }
+  .imspiel #vorschlag { height: 1.3rem; min-height: 0; line-height: 1.3rem; white-space: nowrap; margin-bottom: 2px; }
   .unten { display: flex; gap: 6px; margin-top: 4px; }
   .unten #zurueck { flex: 1; padding: 8px 0; }
   .unten #neu { flex: none; padding: 8px 12px; font-size: .85rem; color: #aaa; }
+  #sieg { position: fixed; inset: 0; z-index: 9; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(0,0,0,.92); overflow-y: auto; }
+  #sieg .box { border: 5px solid #22b35f; margin: auto; }
+  .pokal { font-size: 5rem; line-height: 1.2; }
+  #siegName { font-size: 2.8rem; font-weight: bold; overflow-wrap: anywhere; }
+  .gewonnen { font-size: 1.8rem; margin-bottom: 12px; }
+  #siegStand { color: #aaa; margin-bottom: 14px; }
+  #revanche { font-size: 1.3rem; padding: 16px 0; }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -147,6 +153,17 @@
   <div class="unten">
     <button id="zurueck">Letzte Aufnahme rückgängig</button>
     <button id="neu">Neues Spiel</button>
+  </div>
+  <div id="sieg" hidden>
+    <div class="box">
+      <div class="pokal">🏆</div>
+      <div id="siegName"></div>
+      <div class="gewonnen">hat gewonnen!</div>
+      <div id="siegStand"></div>
+      <button class="breit haupt" id="revanche">Neues Spiel<br><small>gleiche Einstellungen</small></button>
+      <button class="breit" id="siegNeu">Neues Spiel mit Auswahl</button>
+      <button class="breit" id="siegZurueck">Letzte Aufnahme rückgängig</button>
+    </div>
   </div>
 </section>
 
@@ -527,7 +544,8 @@ function x01Zeichnen(stand) {
     const d = element($("liste"), "div", "spieler" + (aktiv ? " dran" : ""), "");
     const links = element(d, "div", "", s.name);
     element(links, "small", "", "Sets " + s.saetze + " · Legs " + s.legs + " · Ø " + schnitt(s));
-    if (s.letzte) element(links, "small", "letzte", "Zuletzt: " + s.letzte);
+    // Die Zeile ist immer da (notfalls leer), damit nichts verrutscht
+    element(links, "small", "letzte", s.letzte ? "Zuletzt: " + s.letzte : "\u00a0");
     let rest = s.rest;
     if (aktiv && stand !== "ueberworfen") rest -= summe(darts);
     element(d, "span", "rest", rest);
@@ -623,8 +641,19 @@ function zeichnen() {
   $("loeschen").disabled = darts.length === 0;
   $("ok").disabled = sieger !== null || !fertig();
   $("zurueck").disabled = verlauf.length === 0;
+  siegZeichnen();
   einpassen();
   spielSichern();
+}
+
+function siegZeichnen() {
+  $("sieg").hidden = sieger === null;
+  if (sieger === null) return;
+  $("siegName").textContent = spieler[sieger].name;
+  $("siegStand").innerHTML = "";
+  spieler.forEach(s => element($("siegStand"), "div", "", s.name + ": " +
+    (saetzeZiel > 1 ? "Sets " + s.saetze : "Legs " + s.legs) +
+    " · " + (spielart === "x01" ? "Ø " : "MPR ") + schnitt(s)));
 }
 
 function werfen(zahl, f) {
@@ -715,6 +744,18 @@ function starten() {
   zeichnen();
 }
 
+// Gleiche Spieler und Einstellungen; wie bei jedem neuen Leg beginnt der nächste Spieler
+function revanche() {
+  spieler = spieler.map(s => ({ name: s.name, legs: 0, saetze: 0, punkte: 0, treffer: 0, geworfen: 0, ...neuesLeg() }));
+  startspieler = (startspieler + 1) % spieler.length;
+  dran = startspieler;
+  darts = []; faktor = 1; verlauf = []; sieger = null;
+  satz = 1; leg = 1;
+  ansage = spieler.length > 1 ? spieler[dran].name + " beginnt." : "";
+  zeichnen();
+  window.scrollTo(0, 0);
+}
+
 function einstellungen(art, titel) {
   spielart = art;
   $("titel").textContent = titel;
@@ -740,6 +781,9 @@ $("los").onclick = starten;
 $("ok").onclick = bestaetigen;
 $("loeschen").onclick = () => { darts.pop(); sieger = null; zeichnen(); };
 $("zurueck").onclick = rueckgaengig;
+$("revanche").onclick = revanche;
+$("siegNeu").onclick = () => neuesSpiel();
+$("siegZurueck").onclick = rueckgaengig;
 function neuesSpiel() {
   $("abfrage").hidden = true;
   spielVergessen();
