@@ -9,12 +9,15 @@
 <title>Dart Zähler</title>
 <style>
   * { box-sizing: border-box; }
+  html, body { overscroll-behavior-y: contain; }
   body { margin: 0 auto; max-width: 480px; padding: 12px 12px 90px; font-family: system-ui, sans-serif; background: #111; color: #eee; }
   h1 { text-align: center; margin: 4px 0 12px; font-size: 1.6rem; }
   h2 { font-size: 1.1rem; margin: 16px 0 8px; }
   button, input { font: inherit; font-size: 1.15rem; border: 0; border-radius: 10px; background: #2b2b2b; color: #eee; }
   button { padding: 12px 0; touch-action: manipulation; }
   button.aktiv, button.haupt { background: #1b8a4b; }
+  button.warnung { background: #a8322a; }
+  #spielerliste .zeile button.warnung { width: 100px; }
   button:disabled { opacity: .35; }
   .raster { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 8px; }
   .zwei { grid-template-columns: repeat(2, 1fr); }
@@ -31,9 +34,11 @@
   .nummer { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%; border: 2px solid #777; font-weight: bold; }
   .aktiv .nummer { background: #fff; border-color: #fff; color: #111; }
   .platz { margin-left: auto; font-size: .95rem; }
-  .spieler { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 14px; margin-bottom: 6px; border-radius: 10px; background: #1d1d1d; border: 2px solid transparent; }
-  .spieler.dran { border-color: #1b8a4b; }
-  .spieler small { display: block; color: #aaa; }
+  .spieler { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 14px; margin-bottom: 6px; border-radius: 10px; background: #1d1d1d; border: 5px solid transparent; }
+  .spieler.dran { border-color: #22b35f; }
+  .spieler.dran > div { font-weight: bold; }
+  tr:first-child td.dran-spalte { font-weight: bold; }
+  .spieler small { display: block; color: #aaa; font-weight: normal; }
   .rest { font-size: 2.2rem; font-weight: bold; }
   table { width: 100%; border-collapse: collapse; table-layout: fixed; margin-bottom: 8px; text-align: center; background: #1d1d1d; }
   th, td { padding: 4px 2px; border-bottom: 1px solid #333; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -48,6 +53,29 @@
   #meldung { text-align: center; min-height: 1.4rem; color: #ffb454; margin: 4px 0 8px; }
   nav { position: fixed; left: 0; right: 0; bottom: 0; margin: 0 auto; max-width: 480px; display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); background: #1d1d1d; }
   .hinweis { color: #aaa; }
+  body.imspiel { padding-top: 6px; }
+  body.imspiel h1 { display: none; }
+  body.imspiel { padding-bottom: calc(8px + env(safe-area-inset-bottom)); }
+  body.imspiel nav { display: none; }
+  .imspiel #modusInfo { font-size: .85rem; padding: 4px; }
+  .imspiel #info { margin: 0 0 4px; font-size: .85rem; }
+  .imspiel .spieler { padding: 3px 10px; margin-bottom: 4px; }
+  .imspiel .spieler small { font-size: .75rem; }
+  .imspiel .rest { font-size: 1.8rem; }
+  .imspiel table th, .imspiel table td { padding: 0 2px; }
+  .imspiel td.marke { font-size: 1.1rem; }
+  .imspiel #vorschlag { margin-bottom: 4px; min-height: 1.3rem; }
+  .imspiel .dart { padding: 5px 0; min-height: 0; }
+  .imspiel #rechnung { font-size: .95rem; min-height: 1.2rem; }
+  .imspiel #meldung { margin: 0 0 4px; min-height: 1.2rem; }
+  .imspiel .raster { gap: 4px; margin-bottom: 4px; }
+  .imspiel .raster button { padding: 8px 0; }
+  .weitere { text-align: center; color: #aaa; font-size: .8rem; margin-bottom: 4px; }
+  #abfrage { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(0,0,0,.8); }
+  .box { width: 100%; max-width: 420px; padding: 16px; border-radius: 14px; background: #1d1d1d; text-align: center; }
+  #bahn { position: relative; height: 64px; margin: 16px 0 8px; border-radius: 32px; background: #2b2b2b; user-select: none; }
+  #bahn span { display: block; line-height: 64px; padding-left: 40px; color: #aaa; }
+  #griff { position: absolute; top: 4px; left: 4px; width: 56px; height: 56px; border-radius: 50%; background: #a8322a; line-height: 56px; font-size: 1.5rem; touch-action: none; cursor: grab; }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -107,6 +135,15 @@
   <button class="breit" id="neu">Neues Spiel</button>
 </section>
 
+<div id="abfrage" hidden>
+  <div class="box">
+    <h2>Neues Spiel starten?</h2>
+    <p class="hinweis">Das laufende Spiel wird beendet.</p>
+    <div id="bahn"><span>Nach rechts wischen ➜</span><div id="griff">➜</div></div>
+    <button class="breit" id="weiterspielen">Weiterspielen</button>
+  </div>
+</div>
+
 <nav>
   <button id="navSpiel">🎯 Spiel</button>
   <button id="navSpieler">👤 Spieler</button>
@@ -115,6 +152,7 @@
 <script>
 const $ = id => document.getElementById(id);
 const SCHLUESSEL = "dartSpieler";
+const SPIEL_SCHLUESSEL = "dartLaufendesSpiel";
 const FAKTOREN = ["Single", "Double", "Triple"];
 
 const CRICKET = [20, 19, 18, 17, 16, 15, 25];
@@ -151,6 +189,52 @@ function knopf(ziel, text, aktion) {
   return b;
 }
 
+// Rückfrage direkt auf dem Button, weil manche Browser confirm() unterdrücken:
+// erster Tipp zeigt die Frage, zweiter Tipp innerhalb von 3 Sekunden bestätigt
+function bestaetigt(b, frage) {
+  if (b.dataset.frage) {
+    zuruecksetzen(b);
+    return true;
+  }
+  b.dataset.frage = b.textContent;
+  b.textContent = frage;
+  b.classList.add("warnung");
+  b.timer = setTimeout(() => zuruecksetzen(b), 3000);
+  return false;
+}
+
+function zuruecksetzen(b) {
+  if (!b.dataset.frage) return;
+  clearTimeout(b.timer);
+  b.textContent = b.dataset.frage;
+  delete b.dataset.frage;
+  b.classList.remove("warnung");
+}
+
+// Schieber: nur ganz nach rechts gezogen gilt als Bestätigung
+function schieberEinrichten(bestaetigen) {
+  const griff = $("griff");
+  let start = null, weg = 0;
+  const maximum = () => $("bahn").clientWidth - griff.offsetWidth - 8;
+  const setzen = x => { weg = x; griff.style.transform = "translateX(" + x + "px)"; };
+
+  griff.onpointerdown = e => {
+    start = e.clientX;
+    griff.setPointerCapture(e.pointerId);
+  };
+  griff.onpointermove = e => {
+    if (start !== null) setzen(Math.max(0, Math.min(maximum(), e.clientX - start)));
+  };
+  griff.onpointerup = () => {
+    if (start === null) return;
+    start = null;
+    const geschafft = weg >= maximum() - 6;
+    setzen(0);
+    if (geschafft) bestaetigen();
+  };
+  griff.onpointercancel = () => { start = null; setzen(0); };
+}
+
 function element(ziel, tag, klasse, text) {
   const e = document.createElement(tag);
   e.className = klasse;
@@ -167,6 +251,35 @@ function auswahl(ziel, werte, aktuell, setzen) {
     });
     if (w === aktuell) b.classList.add("aktiv");
   });
+}
+
+// ---------- Laufendes Spiel sichern ----------
+
+function spielSichern() {
+  try {
+    localStorage.setItem(SPIEL_SCHLUESSEL, JSON.stringify({
+      spielart, startwert, modus, legsZiel, saetzeZiel, spieler, dran, darts, faktor, verlauf, sieger, satz, leg, ansage, startspieler
+    }));
+  } catch (e) {
+    // Speicher voll oder gesperrt: das Spiel läuft trotzdem weiter
+  }
+}
+
+function spielVergessen() {
+  try { localStorage.removeItem(SPIEL_SCHLUESSEL); } catch (e) {}
+}
+
+function spielWiederherstellen() {
+  try {
+    const g = JSON.parse(localStorage.getItem(SPIEL_SCHLUESSEL));
+    if (!g || !g.spieler || !g.spieler.length) return false;
+    ({ spielart, startwert, modus, legsZiel, saetzeZiel, spieler, dran, darts, faktor, verlauf, sieger, satz, leg, ansage } = g);
+    // Ältere Spielstände kennen den Startspieler noch nicht
+    startspieler = g.startspieler ?? (satz - 1 + leg - 1) % spieler.length;
+    return true;
+  } catch (e) {
+    return false;
+  }
 }
 
 // ---------- Spielerverwaltung ----------
@@ -195,8 +308,8 @@ function spielerZeichnen() {
     // Verwaltung mit Löschen
     const zeile = element(verwaltung, "div", "zeile", "");
     element(zeile, "div", "eintrag", name);
-    knopf(zeile, "✕", () => {
-      if (!confirm(name + " dauerhaft löschen?")) return;
+    const weg = knopf(zeile, "✕", () => {
+      if (!bestaetigt(weg, "Löschen?")) return;
       gespeichert = gespeichert.filter(n => n !== name);
       auswahlSpieler = auswahlSpieler.filter(n => n !== name);
       speichern();
@@ -217,7 +330,9 @@ function zeigen(seite) {
   ["wahl", "start", "spiel", "verwaltung"].forEach(id => $(id).hidden = id !== seite);
   $("navSpiel").classList.toggle("aktiv", seite !== "verwaltung");
   $("navSpieler").classList.toggle("aktiv", seite === "verwaltung");
+  document.body.classList.toggle("imspiel", seite === "spiel");
   window.scrollTo(0, 0);
+  if (seite === "spiel" && spieler.length) einpassen();
 }
 
 $("neuerSpieler").onsubmit = ereignis => {
@@ -235,6 +350,47 @@ $("neuerSpieler").onsubmit = ereignis => {
   spielerZeichnen();
 };
 
+// ---------- Ton ----------
+
+let audio = null;
+
+// Dumpfes "Tock" wie ein Pfeil im Filz, direkt erzeugt (keine Tondatei nötig, geht offline)
+function dartSound() {
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    audio.resume();
+    const t = audio.currentTime;
+
+    // Einschlag: kurzes, gedämpftes Rauschen
+    const laenge = Math.floor(audio.sampleRate * 0.09);
+    const puffer = audio.createBuffer(1, laenge, audio.sampleRate);
+    const daten = puffer.getChannelData(0);
+    for (let i = 0; i < laenge; i++) daten[i] = (Math.random() * 2 - 1) * Math.exp(-i / (laenge / 7));
+    const rauschen = audio.createBufferSource();
+    rauschen.buffer = puffer;
+    const filter = audio.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.value = 1400;
+    const lautR = audio.createGain();
+    lautR.gain.value = 0.9;
+    rauschen.connect(filter).connect(lautR).connect(audio.destination);
+    rauschen.start(t);
+
+    // Körper der Scheibe: tiefer Ton, der schnell abfällt
+    const ton = audio.createOscillator();
+    const laut = audio.createGain();
+    ton.frequency.setValueAtTime(190, t);
+    ton.frequency.exponentialRampToValueAtTime(70, t + 0.09);
+    laut.gain.setValueAtTime(0.9, t);
+    laut.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+    ton.connect(laut).connect(audio.destination);
+    ton.start(t);
+    ton.stop(t + 0.13);
+  } catch (e) {
+    // Ohne Ton läuft das Spiel trotzdem weiter
+  }
+}
+
 // ---------- Spiel ----------
 
 const wert = d => d.zahl * d.faktor;
@@ -242,7 +398,7 @@ const summe = liste => liste.reduce((s, d) => s + wert(d), 0);
 
 function dartText(d) {
   if (d.zahl === 0) return "Daneben";
-  if (d.zahl === 25) return d.faktor === 2 ? "Bullseye" : "25";
+  if (d.zahl === 25) return d.faktor === 2 ? "Bullseye" : "Bull";
   return FAKTOREN[d.faktor - 1] + " " + d.zahl;
 }
 
@@ -279,8 +435,14 @@ function cricketStand() {
 
 // ---------- Checkout-Vorschlag ----------
 
-// Ab diesem Rest wird ein Vorschlag angezeigt (Triple 20 bzw. Bullseye)
-const VORSCHLAG_AB = { "Single Out": 60, "Double Out": 50 };
+// Ab diesem Rest wird ein Vorschlag angezeigt
+const VORSCHLAG_AB = 170;
+
+// Kurzschreibweise: T20, D19, 12
+function kurz(d) {
+  if (d.zahl === 25) return d.faktor === 2 ? "Bullseye" : "Bull";
+  return ["", "D", "T"][d.faktor - 1] + d.zahl;
+}
 
 // Alle möglichen Würfe mit Schwierigkeit: je kleiner, desto leichter
 const ALLE_DARTS = [];
@@ -372,6 +534,27 @@ function cricketZeichnen() {
   zeile("MPR", schnitt, "");
 }
 
+// Blendet Spieler aus, bis die Tasten auf den Bildschirm passen.
+// Der aktive und der nächste Spieler bleiben immer sichtbar.
+function einpassen() {
+  if ($("spiel").hidden || spielart !== "x01") return;
+  const karten = [...$("liste").querySelectorAll(".spieler")];
+  karten.forEach(k => k.hidden = false);
+  $("liste").querySelectorAll(".weitere").forEach(h => h.remove());
+  const hinweis = element($("liste"), "div", "weitere", "");
+  hinweis.hidden = true;
+  const passt = () => $("ok").getBoundingClientRect().bottom + window.scrollY <=
+    window.innerHeight - document.querySelector("nav").offsetHeight;
+  const n = karten.length;
+  // Zuerst den ausblenden, der am längsten nicht an der Reihe ist
+  for (let abstand = n - 1; abstand >= 2 && !passt(); abstand--) {
+    karten[(dran + abstand) % n].hidden = true;
+    const weg = karten.filter(k => k.hidden).length;
+    hinweis.textContent = "+ " + weg + " weitere Spieler ausgeblendet";
+    hinweis.hidden = false;
+  }
+}
+
 function zeichnen() {
   const stand = sieger === null ? status() : "offen";
   const cricket = spielart === "cricket";
@@ -387,9 +570,9 @@ function zeichnen() {
   let tipp = "";
   if (!cricket && sieger === null && stand === "offen" && darts.length < 3) {
     const rest = spieler[dran].rest - summe(darts);
-    if (rest <= VORSCHLAG_AB[modus]) {
+    if (rest <= VORSCHLAG_AB) {
       const weg = vorschlag(rest, 3 - darts.length, modus === "Double Out");
-      if (weg) tipp = "💡 Finish " + rest + ": " + weg.map(dartText).join(" + ");
+      if (weg) tipp = "💡 Finish " + rest + ": " + weg.map(kurz).join(" | ");
     }
   }
   $("vorschlag").textContent = tipp;
@@ -419,6 +602,8 @@ function zeichnen() {
   $("loeschen").disabled = darts.length === 0;
   $("ok").disabled = sieger !== null || !fertig();
   $("zurueck").disabled = verlauf.length === 0;
+  einpassen();
+  spielSichern();
 }
 
 function werfen(zahl, f) {
@@ -428,8 +613,8 @@ function werfen(zahl, f) {
   zeichnen();
 }
 
-// Der Beginn rotiert: je Leg um einen Spieler, und jedes neue Set beginnt beim nächsten Spieler
-const beginner = () => (satz - 1 + leg - 1) % spieler.length;
+// Jedes neue Leg beginnt der nächste Spieler, auch über Set-Grenzen hinweg
+let startspieler = 0;
 
 // Stand zu Beginn eines Legs
 const neuesLeg = () => ({ rest: startwert, letzte: "", marks: [0, 0, 0, 0, 0, 0, 0], cpunkte: 0 });
@@ -452,14 +637,16 @@ function legGewonnen() {
     leg++;
   }
   spieler.forEach(x => Object.assign(x, neuesLeg()));
-  dran = beginner();
+  startspieler = (startspieler + 1) % spieler.length;
+  dran = startspieler;
   ansage = text + " " + spieler[dran].name + " beginnt.";
 }
 
 function bestaetigen() {
   if (sieger !== null || !fertig()) return;
+  dartSound();
   // Kompletten Stand merken, damit "Rückgängig" auch über Leg- und Set-Grenzen geht
-  verlauf.push({ spieler: kopie(spieler), dran: dran, darts: darts.slice(), satz: satz, leg: leg, ansage: ansage });
+  verlauf.push({ spieler: kopie(spieler), dran: dran, darts: darts.slice(), satz: satz, leg: leg, ansage: ansage, startspieler: startspieler });
   const ergebnis = status();
   const text = rechnung();
   const s = spieler[dran];
@@ -484,6 +671,7 @@ function bestaetigen() {
   if (ergebnis === "gewonnen") legGewonnen();
   else dran = (dran + 1) % spieler.length;
   zeichnen();
+  window.scrollTo(0, 0);
 }
 
 function rueckgaengig() {
@@ -491,6 +679,7 @@ function rueckgaengig() {
   if (!alt) return;
   // Die Darts stehen wieder da und können einzeln korrigiert werden
   ({ spieler, dran, darts, satz, leg, ansage } = alt);
+  startspieler = alt.startspieler ?? startspieler;
   faktor = 1;
   sieger = null;
   zeichnen();
@@ -500,7 +689,7 @@ function starten() {
   if (!auswahlSpieler.length) return;
   spieler = auswahlSpieler.map(name => ({ name: name, legs: 0, saetze: 0, punkte: 0, treffer: 0, geworfen: 0, ...neuesLeg() }));
   dran = 0; darts = []; faktor = 1; verlauf = []; sieger = null;
-  satz = 1; leg = 1; ansage = "";
+  satz = 1; leg = 1; ansage = ""; startspieler = 0;
   zeigen("spiel");
   zeichnen();
 }
@@ -530,18 +719,36 @@ $("los").onclick = starten;
 $("ok").onclick = bestaetigen;
 $("loeschen").onclick = () => { darts.pop(); sieger = null; zeichnen(); };
 $("zurueck").onclick = rueckgaengig;
-$("neu").onclick = () => {
-  if (sieger === null && (verlauf.length || darts.length) && !confirm("Laufendes Spiel abbrechen?")) return;
+function neuesSpiel() {
+  $("abfrage").hidden = true;
+  spielVergessen();
+  spieler = [];
   spielerZeichnen();
   zeigen("start");
+}
+
+$("neu").onclick = () => {
+  // Nachfragen nur, wenn wirklich ein Spiel läuft
+  if (sieger === null && (verlauf.length || darts.length)) $("abfrage").hidden = false;
+  else neuesSpiel();
 };
+$("weiterspielen").onclick = () => $("abfrage").hidden = true;
+schieberEinrichten(neuesSpiel);
 
 $("abbrechen").onclick = () => zeigen("wahl");
 $("navSpiel").onclick = () => zeigen(spielSeite);
 $("navSpieler").onclick = () => zeigen("verwaltung");
 
 spielerZeichnen();
-zeigen("wahl");
+window.addEventListener("resize", einpassen);
+if (spielWiederherstellen()) {
+  $("titel").textContent = spielart === "cricket" ? "Cricket" : "X01 · " + startwert;
+  $("spielende").hidden = spielart === "cricket";
+  zeigen("spiel");
+  zeichnen();
+} else {
+  zeigen("wahl");
+}
 
 // Offline-Nutzung (funktioniert nur über https bzw. localhost)
 if ("serviceWorker" in navigator && location.protocol !== "file:") {
