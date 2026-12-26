@@ -76,6 +76,19 @@
   #bahn { position: relative; height: 64px; margin: 16px 0 8px; border-radius: 32px; background: #2b2b2b; user-select: none; }
   #bahn span { display: block; line-height: 64px; padding-left: 40px; color: #aaa; }
   #griff { position: absolute; top: 4px; left: 4px; width: 56px; height: 56px; border-radius: 50%; background: #a8322a; line-height: 56px; font-size: 1.5rem; touch-action: none; cursor: grab; }
+  /* Große Spielerfelder, solange alles auf den Bildschirm passt */
+  .imspiel #liste.gross .spieler { padding: 4px 12px; margin-bottom: 5px; }
+  .imspiel #liste.gross .spieler > div { font-size: 1.45rem; line-height: 1.2; }
+  .imspiel #liste.gross .spieler small { font-size: 1rem; }
+  .imspiel #liste.gross .rest { font-size: 2.8rem; }
+  .imspiel .spieler small.letzte { color: #ffd479; }
+  .imspiel #darts { border-top: 2px solid #555; padding-top: 6px; margin-top: 2px; }
+  .imspiel #faktoren button, .imspiel #zahlen button, .imspiel #extra button { padding: 12px 0; font-size: 1.35rem; }
+  .imspiel #vorschlag { min-height: 1.2rem; margin-bottom: 2px; }
+  .imspiel #rechnung:empty { display: none; }
+  .unten { display: flex; gap: 6px; margin-top: 4px; }
+  .unten #zurueck { flex: 1; padding: 8px 0; }
+  .unten #neu { flex: none; padding: 8px 12px; font-size: .85rem; color: #aaa; }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -131,8 +144,10 @@
     <button id="loeschen">⌫ Dart löschen</button>
     <button id="ok" class="haupt">Aufnahme OK</button>
   </div>
-  <button class="breit" id="zurueck">Letzte Aufnahme rückgängig</button>
-  <button class="breit" id="neu">Neues Spiel</button>
+  <div class="unten">
+    <button id="zurueck">Letzte Aufnahme rückgängig</button>
+    <button id="neu">Neues Spiel</button>
+  </div>
 </section>
 
 <div id="abfrage" hidden>
@@ -375,6 +390,26 @@ function dartSound() {
   } catch (e) {}
 }
 
+// ---------- Bildschirm bleibt an ----------
+
+let sperre = null, sperreLaeuft = false;
+
+async function bildschirmAn() {
+  const noetig = !$("spiel").hidden && sieger === null && document.visibilityState === "visible";
+  try {
+    if (noetig && !sperre && !sperreLaeuft && "wakeLock" in navigator) {
+      sperreLaeuft = true;
+      sperre = await navigator.wakeLock.request("screen");
+      sperre.addEventListener("release", () => sperre = null);
+    } else if (!noetig && sperre) {
+      await sperre.release();
+    }
+  } catch (e) {}
+  sperreLaeuft = false;
+}
+document.addEventListener("visibilitychange", bildschirmAn);
+document.addEventListener("click", () => setTimeout(bildschirmAn));
+
 // ---------- Spiel ----------
 
 const wert = d => d.zahl * d.faktor;
@@ -492,7 +527,7 @@ function x01Zeichnen(stand) {
     const d = element($("liste"), "div", "spieler" + (aktiv ? " dran" : ""), "");
     const links = element(d, "div", "", s.name);
     element(links, "small", "", "Sets " + s.saetze + " · Legs " + s.legs + " · Ø " + schnitt(s));
-    element(links, "small", "", s.letzte);
+    if (s.letzte) element(links, "small", "letzte", "Zuletzt: " + s.letzte);
     let rest = s.rest;
     if (aktiv && stand !== "ueberworfen") rest -= summe(darts);
     element(d, "span", "rest", rest);
@@ -530,6 +565,8 @@ function einpassen() {
   const passt = () => $("ok").getBoundingClientRect().bottom + window.scrollY <=
     window.innerHeight - document.querySelector("nav").offsetHeight;
   const n = karten.length;
+  $("liste").classList.add("gross");
+  if (!passt()) $("liste").classList.remove("gross");
   // Zuerst den ausblenden, der am längsten nicht an der Reihe ist
   for (let abstand = n - 1; abstand >= 2 && !passt(); abstand--) {
     karten[(dran + abstand) % n].hidden = true;
@@ -642,12 +679,12 @@ function bestaetigen() {
   } else if (ergebnis === "ueberworfen") {
     // Eine überworfene Aufnahme zählt als 3 Darts ohne Punkte
     s.geworfen += 3;
-    s.letzte = text + " (überworfen)";
+    s.letzte = "überworfen";
   } else {
     s.geworfen += darts.length;
     s.punkte += summe(darts);
     s.rest -= summe(darts);
-    s.letzte = text;
+    s.letzte = darts.map(d => d.zahl ? kurz(d) : "0").join(" | ") + " = " + summe(darts);
   }
 
   darts = [];
